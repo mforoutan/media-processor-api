@@ -1,12 +1,36 @@
 services:
+  backend:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile
+    user: "0:0"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/app
+      - /tmp/ffmpeg:/tmp/ffmpeg
+    environment:
+      - WORKERS=4
+      - MAX_CONCURRENT_JOBS=2
+    env_file:
+      - .env
+    depends_on:
+      - redis
+      - db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
   minio:
     image: docker.arvancloud.ir/minio/minio
     container_name: minio
     ports:
       - "9000:9000"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+    env_file:
+      - .env
     command: server /data
 
   redis:
@@ -58,14 +82,12 @@ services:
 
   db:
     image: docker.arvancloud.ir/postgres:15-alpine
-    environment:
-      - POSTGRES_DB=media_processor
-      - POSTGRES_USER=processor
-      - POSTGRES_PASSWORD=secret
+    env_file:
+      - .env
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U processor"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 3

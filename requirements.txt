@@ -1,4 +1,13 @@
-fastapi
-pydantic
-python-multipart
-minio
+aiofiles>=25.1.0, <25.2
+alembic>=1.18, <1.19
+celery>=5.6, <5.7
+fastapi[standard]>=0.139, < 0.140
+minio>7.2,<7.3
+psycopg[binary]>=2.9.7
+python-decouple >=3.8, <3.9
+python-decouple-stubs>=3.8, <3.9
+python-multipart==0.0.32
+redis>=8.0, <8.1
+sqlmodel==0.0.39
+tenacity>=9.1, <9.2
+uvicorn==0.51.0
