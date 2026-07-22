@@ -1,39 +1,51 @@
 import uuid
 from datetime import datetime
+
+from sqlmodel import Session, select
+
 from .ffmpeg import process_video
 from .file_handler import save_video
 
-from models.job_model import Job
+from models.job_model import Job, JobCreate, JobUpdate
 
 
-TEMPORARY_BUCKET = "temporary"
+
+def get_job_by_id(job_id: str, session: Session) -> Job | None:
+    job = session.exec(select(Job).where(
+        Job.job_id == uuid.UUID(job_id))).one_or_none()
+
+    if job:
+        return job
+
+    return None
 
 
-async def create_job(file, session):
-    unique_id = uuid.uuid4()
-    created_at = datetime.now()
-
-    filename = f"{unique_id}.{str(file.filename).split('.')[-1]}"
-
-    obj_file_result = await save_video(file, bucket_name=TEMPORARY_BUCKET, filename=filename)
-
-    await process_video(bucket_name=TEMPORARY_BUCKET, obj_name=filename)
-
+def create_job(job_create: JobCreate, session: Session) -> Job:
     job = Job(
-        job_id=unique_id,
-        filename=filename,
-        original_filename=file.filename,
-        size=file.size
+        **job_create.model_dump()
     )
-
     session.add(job)
     session.commit()
     session.refresh(job)
 
-    response = {
-        "job_id": str(unique_id),
-        "created_at": str(created_at),
-        "uploaded_filename": file.filename
-    }
+    return job
 
-    return response
+
+def update_job(job_id: str, job_update: JobUpdate, session: Session) -> Job | None:
+    job_db = get_job_by_id(job_id=job_id, session=session)
+
+    if not job_db:
+        return None
+
+    updated_job = job_update.model_dump(exclude_unset=True)
+
+    for key, value in updated_job.items():
+        setattr(job_db, key, value)
+
+    job_db.sqlmodel_update(updated_job)
+
+    session.add(job_db)
+    session.commit()
+    session.refresh(job_db)
+
+    return job_db

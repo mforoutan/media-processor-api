@@ -45,40 +45,36 @@ services:
       timeout: 5s
       retries: 3
       
-  # worker:
-  #   build:
-  #     context: ./app
-  #     dockerfile: Dockerfile
-  #   command: celery -A worker.celery_app:celery_app worker --loglevel=info
-  #   security_opt:
-  #     - no-new-privileges:true
-  #   cap_drop:
-  #       - ALL
-  #   cap_add:
-  #       - NET_BIND_SERVICE
-  #   read_only: true
-  #   tmpfs:
-  #     - /tmp/ffmpeg:size=2G,noexec,nosuid
-  #     - /tmp:size=1G,noexec,nosuid
-  #   volumes:
-  #     - ./uploads:/app/uploads:ro
-  #     - ./outputs:/app/outputs:rw
-  #   environment:
-  #     - PYTHONPATH=/app:$PYTHONPATH
-  #     - CELERY_BROKER_URL=redis://redis:6379/0
-  #     - CELERY_RESULT_BACKEND=redis://redis:6379/1
-  #     - POSTGRES_URL=postgresql://processor:secret@db:5432/media_processor
-  #   depends_on:
-  #     - redis
-  #   deploy:
-  #     resources:
-  #       limits:
-  #         cpus: '2'
-  #         memory: 2G
-  #       reservations:
-  #         cpus: '1'
-  #         memory: 1G
-  #   restart: unless-stopped
+  worker:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile
+    command: celery -A worker.celery_app:celery_app worker --loglevel=info
+    volumes:
+    - ./app:/app
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+        - ALL
+    cap_add:
+        - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+      - /tmp/ffmpeg:size=2G,noexec,nosuid
+      - /tmp:size=1G,noexec,nosuid
+    env_file:
+      - .env
+    depends_on:
+      - redis
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+    restart: unless-stopped
 
   db:
     image: docker.arvancloud.ir/postgres:15-alpine

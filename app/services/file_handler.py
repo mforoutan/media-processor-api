@@ -17,3 +17,8 @@ async def save_video(file: UploadFile, bucket_name: str, filename: str):
     )
 
     return obj_file_result
+
+
+# TODO: Implement a function to delete a video from the bucket
+# TODO: Implement a function to list videos in the bucket
+# TODO: Implement a function to get a video from the bucket

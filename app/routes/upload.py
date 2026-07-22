@@ -1,8 +1,13 @@
+import uuid
 from fastapi import APIRouter, UploadFile, status
 from fastapi.responses import JSONResponse
 
 from core.database import SessionDep
 from services.job_manager import create_job
+from services.file_handler import save_video
+from models.job_model import JobCreate
+from worker.tasks import process_job
+from core.config import settings
 
 router = APIRouter(prefix="/upload")
 
@@ -14,16 +19,37 @@ async def upload_file(file: UploadFile, session: SessionDep):
         if not content_type.startswith("video"):
             raise Exception
 
-        response = await create_job(file, session)
+        job_id = uuid.uuid4()
+        filename = f"{job_id}.{str(file.filename).split('.')[-1]}"
+
+        create_job(
+            JobCreate(
+                    job_id=job_id,
+                    filename=filename,
+                    original_filename=str(file.filename),
+                    size=file.size or 0
+                ),
+                session=session
+        )
+
+        tmp_bucket = settings.TEMPORARY_BUCKET
+
+        await save_video(file, bucket_name=tmp_bucket, filename=filename)
+
+        process_job.delay(job_id=str(job_id), filename=filename, bucket_name=tmp_bucket)
+
         content = {
             "detail": "Job created!",
-            **response
+            "job_id": str(job_id),
+            "filename": filename,
+            
         }
         return JSONResponse(content=content, status_code=status.HTTP_201_CREATED)
 
     except Exception as e:
         content = {
             "detail": "Wrong file type",
-            "error_code": status.HTTP_400_BAD_REQUEST
+            "error_code": status.HTTP_400_BAD_REQUEST,
+            "e": str(e)
         }
         return JSONResponse(content=content, status_code=status.HTTP_400_BAD_REQUEST)

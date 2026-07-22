@@ -6,7 +6,7 @@ from sqlmodel import SQLModel, Session, create_engine
 from .config import settings
 
 
-engine = create_engine(str(settings.POSTGRES_DATABASE_URI), echo=True)
+engine = create_engine(str(settings.POSTGRES_DATABASE_URI))
 
 
 def init_db():

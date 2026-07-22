@@ -10,7 +10,7 @@ from core.minio import minio_client
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-async def process_video(bucket_name:str, obj_name:str):
+def process_video(bucket_name:str, obj_name:str):
     vid = minio_client.get_object(bucket_name, obj_name)
     
     # write input to a temporary file
