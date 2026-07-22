@@ -1,14 +1,15 @@
 import uuid
 from datetime import datetime
-
 from .ffmpeg import process_video
 from .file_handler import save_video
+
+from models.job_model import Job
 
 
 TEMPORARY_BUCKET = "temporary"
 
 
-async def create_job(file):
+async def create_job(file, session):
     unique_id = uuid.uuid4()
     created_at = datetime.now()
 
@@ -18,11 +19,21 @@ async def create_job(file):
 
     await process_video(bucket_name=TEMPORARY_BUCKET, obj_name=filename)
 
+    job = Job(
+        job_id=unique_id,
+        filename=filename,
+        original_filename=file.filename,
+        size=file.size
+    )
+
+    session.add(job)
+    session.commit()
+    session.refresh(job)
+
     response = {
-        **file.__dict__,
-        "unique_id": unique_id,
-        "created_at": created_at,
-        "obj_file_result": obj_file_result
+        "job_id": str(unique_id),
+        "created_at": str(created_at),
+        "uploaded_filename": file.filename
     }
 
     return response

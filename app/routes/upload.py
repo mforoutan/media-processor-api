@@ -1,30 +1,29 @@
-from io import BytesIO
-
 from fastapi import APIRouter, UploadFile, status
 from fastapi.responses import JSONResponse
-from minio import Minio
 
+from core.database import SessionDep
 from services.job_manager import create_job
-from services.ffmpeg import process_video
-from core.config import settings
-from core.minio import minio_client
 
 router = APIRouter(prefix="/upload")
 
 
-bucket_name = "temporary"
-
-
 @router.post("/upload-file")
-async def upload_file(file: UploadFile):
-    if str(file.content_type).startswith("video"):
+async def upload_file(file: UploadFile, session: SessionDep):
+    content_type = str(file.content_type)
+    try:
+        if not content_type.startswith("video"):
+            raise Exception
 
-        response = await create_job(file)
+        response = await create_job(file, session)
+        content = {
+            "detail": "Job created!",
+            **response
+        }
+        return JSONResponse(content=content, status_code=status.HTTP_201_CREATED)
 
-        return response
-
-    content = {
-        "detail": "Wrong file type",
-        "error_code": status.HTTP_400_BAD_REQUEST
-    }
-    return JSONResponse(content=content, status_code=status.HTTP_400_BAD_REQUEST)
+    except Exception as e:
+        content = {
+            "detail": "Wrong file type",
+            "error_code": status.HTTP_400_BAD_REQUEST
+        }
+        return JSONResponse(content=content, status_code=status.HTTP_400_BAD_REQUEST)

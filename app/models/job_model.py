@@ -1,0 +1,35 @@
+from datetime import datetime
+from typing import Optional
+from uuid import UUID
+from sqlmodel import Field, SQLModel
+
+
+class JobBase(SQLModel):
+    id: int | None = Field(default=None, primary_key=True)
+    job_id: UUID = Field(unique=True)
+    filename: str
+    original_filename: str
+    size: int
+
+
+class Job(JobBase, table=True):
+    status: str = Field(default="queued")
+    error: Optional[str] = None
+
+    created_at: datetime = Field(default=datetime.now())
+    updated_at: datetime = Field(default=datetime.now())
+
+
+class JobCreate(JobBase):
+    status: str = Field(default="queued")
+    error: Optional[str] = None
+
+    created_at: datetime = Field(default=datetime.now())
+    updated_at: datetime = Field(default=datetime.now())
+
+
+class JobUpdate(SQLModel):
+    status: Optional[str] = Field(default="queued")
+    error: Optional[str] = None
+
+    updated_at: Optional[datetime] = Field(default_factory=datetime.now)
