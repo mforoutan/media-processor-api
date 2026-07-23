@@ -24,12 +24,12 @@ async def upload_file(file: UploadFile, session: SessionDep):
 
         create_job(
             JobCreate(
-                    job_id=job_id,
-                    filename=filename,
-                    original_filename=str(file.filename),
-                    size=file.size or 0
-                ),
-                session=session
+                job_id=job_id,
+                filename=filename,
+                original_filename=str(file.filename),
+                size=file.size or 0
+            ),
+            session=session
         )
 
         tmp_bucket = settings.TEMPORARY_BUCKET
@@ -37,13 +37,14 @@ async def upload_file(file: UploadFile, session: SessionDep):
 
         await save_file_to_bucket(bucket_name=tmp_bucket, filename=filename, file=file)
 
-        process_job.delay(job_id=str(job_id), filename=filename, src_bucket_name=tmp_bucket, dest_bucket_name=processed_bucket)
+        process_job.delay(job_id=str(job_id), filename=filename, src_bucket_name=tmp_bucket,
+                          dest_bucket_name=processed_bucket)
 
         content = {
             "detail": "Job created!",
             "job_id": str(job_id),
             "filename": filename,
-            
+
         }
         return JSONResponse(content=content, status_code=status.HTTP_201_CREATED)
 

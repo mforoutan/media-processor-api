@@ -4,6 +4,11 @@ from uuid import UUID
 from sqlmodel import Field, SQLModel
 
 
+# import enum
+# class JobStatus(enum.Enum):
+
+
+
 class JobBase(SQLModel):
     id: int | None = Field(default=None, primary_key=True)
     job_id: UUID = Field(unique=True)
@@ -18,6 +23,7 @@ class Job(JobBase, table=True):
 
     created_at: datetime = Field(default=datetime.now())
     updated_at: datetime = Field(default=datetime.now())
+    completed_at: datetime | None = Field(default=None)
 
 
 class JobCreate(JobBase):
@@ -33,3 +39,4 @@ class JobUpdate(SQLModel):
     error: Optional[str] = None
 
     updated_at: Optional[datetime] = Field(default_factory=datetime.now)
+    completed_at: datetime | None = Field(default=None)
