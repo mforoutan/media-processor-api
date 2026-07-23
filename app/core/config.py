@@ -35,6 +35,7 @@ class Settings(BaseSettings):
         )
 
     TEMPORARY_BUCKET: str = "temporary"
+    PROCESSED_BUCKET: str = "processed"
 
 
 settings = Settings()

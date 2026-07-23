@@ -4,7 +4,7 @@ from datetime import datetime
 from sqlmodel import Session, select
 
 from .ffmpeg import process_video
-from .file_handler import save_video
+from .file_handler import save_file_to_bucket
 
 from models.job_model import Job, JobCreate, JobUpdate
 

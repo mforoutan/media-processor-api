@@ -5,10 +5,10 @@ from services.ffmpeg import process_video
 from core.config import settings
 
 @celery_app.task(name="process_job")
-def process_job(job_id: str, filename: str, bucket_name: str):
+def process_job(job_id: str, filename: str, src_bucket_name:str, dest_bucket_name:str):
     created_at = datetime.now()
 
-    process_video(bucket_name=bucket_name, obj_name=filename)
+    process_video(src_bucket_name=src_bucket_name, dest_bucket_name=dest_bucket_name, obj_name=filename)
 
     response = {
         "job_id": str(job_id),
