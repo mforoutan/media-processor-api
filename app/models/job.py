@@ -1,11 +1,14 @@
 from datetime import datetime
 from typing import Optional
+from enum import Enum 
 from uuid import UUID
 from sqlmodel import Field, SQLModel
 
 
-# import enum
-# class JobStatus(enum.Enum):
+class JobStatus(str, Enum):
+    failed = "FAILED"
+    queued = "QUEUED"
+    finished = "FINISHED"
 
 
 
@@ -18,7 +21,7 @@ class JobBase(SQLModel):
 
 
 class Job(JobBase, table=True):
-    status: str = Field(default="queued", index=True)
+    status: JobStatus = Field(default=JobStatus.queued, index=True)
     error: Optional[str] = None
 
     created_at: datetime = Field(default=datetime.now())
@@ -27,7 +30,7 @@ class Job(JobBase, table=True):
 
 
 class JobCreate(JobBase):
-    status: str = Field(default="queued")
+    status: JobStatus
     error: Optional[str] = None
 
     created_at: datetime = Field(default=datetime.now())
@@ -35,7 +38,7 @@ class JobCreate(JobBase):
 
 
 class JobUpdate(SQLModel):
-    status: Optional[str] = Field(default="queued")
+    status: JobStatus
     error: Optional[str] = None
 
     updated_at: Optional[datetime] = Field(default_factory=datetime.now)

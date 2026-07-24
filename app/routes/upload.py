@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from core.database import SessionDep
 from services.job_service import create_job
 from services.file_handler import save_file_to_bucket
-from models.job_model import JobCreate
+from models.job import JobCreate
 from worker.tasks import process_job
 from core.config import settings
 

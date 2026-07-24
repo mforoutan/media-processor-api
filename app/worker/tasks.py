@@ -5,7 +5,7 @@ from sqlmodel import Session
 from .celery_app import celery_app
 from services.ffmpeg import process_video
 from services.job_service import update_job
-from models.job_model import JobUpdate
+from models.job import JobStatus, JobUpdate
 from core.database import engine
 
 
@@ -21,8 +21,7 @@ def process_job(job_id: str, filename: str, src_bucket_name: str, dest_bucket_na
             update_job(
                 job_id,
                 JobUpdate(
-                    status="completed",
-                    completed_at=datetime.now()
+                    status=JobStatus.finished
                 ),
                 session
             )
