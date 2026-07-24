@@ -4,7 +4,7 @@ from sqlmodel import Session
 
 from .celery_app import celery_app
 from services.ffmpeg import process_video
-from services.job_manager import update_job
+from services.job_service import update_job
 from models.job_model import JobUpdate
 from core.database import engine
 

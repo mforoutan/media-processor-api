@@ -1,14 +1,11 @@
 import logging
 from fastapi import FastAPI, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import Engine
-from sqlmodel import Session, select
 from fastapi.concurrency import asynccontextmanager
-from tenacity import after_log, before_log, retry, stop_after_attempt, wait_fixed
 
 from core.database import init_db
-from routes import upload_router
-from models.job_model import Job
+from routes import upload_router, status_router, media_profile_router, video_qualities_router
+from models import Job, MediaProfile, VideoQuality
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -23,8 +20,6 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-
-
 @app.get("/")
 async def root():
     return {"detail": "Hello World"}
@@ -36,3 +31,6 @@ async def healthcheck():
 
 
 app.include_router(upload_router)
+app.include_router(status_router)
+app.include_router(media_profile_router)
+app.include_router(video_qualities_router)

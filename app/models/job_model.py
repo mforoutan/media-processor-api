@@ -11,14 +11,14 @@ from sqlmodel import Field, SQLModel
 
 class JobBase(SQLModel):
     id: int | None = Field(default=None, primary_key=True)
-    job_id: UUID = Field(unique=True)
-    filename: str
-    original_filename: str
+    job_id: UUID = Field(unique=True, index=True)
+    filename: str = Field(index=True)
+    original_filename: str = Field(index=True)
     size: int
 
 
 class Job(JobBase, table=True):
-    status: str = Field(default="queued")
+    status: str = Field(default="queued", index=True)
     error: Optional[str] = None
 
     created_at: datetime = Field(default=datetime.now())

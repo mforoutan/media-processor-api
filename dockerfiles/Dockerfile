@@ -6,7 +6,8 @@ echo "https://linux-mirror.liara.ir/repository/alpine/v${ALPINE_VERSION}/communi
 
 
 RUN apk add --no-cache \
-    ffmpeg
+    ffmpeg \
+    tzdata
 
 RUN adduser -D -u 1000 -s /sbin/nologin processor
 
