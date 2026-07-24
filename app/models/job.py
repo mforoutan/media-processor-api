@@ -24,8 +24,8 @@ class Job(JobBase, table=True):
     status: JobStatus = Field(default=JobStatus.queued, index=True)
     error: Optional[str] = None
 
-    created_at: datetime = Field(default=datetime.now())
-    updated_at: datetime = Field(default=datetime.now())
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
     completed_at: datetime | None = Field(default=None)
 
 
@@ -33,8 +33,8 @@ class JobCreate(JobBase):
     status: JobStatus
     error: Optional[str] = None
 
-    created_at: datetime = Field(default=datetime.now())
-    updated_at: datetime = Field(default=datetime.now())
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
 
 
 class JobUpdate(SQLModel):
