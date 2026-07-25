@@ -24,7 +24,6 @@ async def upload_file(file: UploadFile, session: SessionDep):
 
         create_job(
             JobCreate(
-                job_id=job_id,
                 filename=filename,
                 original_filename=str(file.filename),
                 size=file.size or 0
