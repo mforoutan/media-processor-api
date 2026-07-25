@@ -40,32 +40,36 @@ RESOLUTION_BY_NAME = {
 # Strict parsing regex matching integers with optional k/m suffixes
 BITRATE_PATTERN = re.compile(r"^\d+(?:[kKmM])?$")
 
+
 def validate_and_convert_bitrate(value: str, is_video: bool) -> str:
     """Core logic to sanitize, calculate, and bound string bitrate options."""
     if not value:
         raise ValueError("Bitrate string value cannot be empty.")
-        
+
     clean_str = str(value).strip()
-    
+
     # 1. Structural Syntax Check
     if not BITRATE_PATTERN.match(clean_str):
-        raise ValueError(f"Must be an integer optionally followed by 'k' or 'm' (e.g., '4000k', '5M'). Passed: '{value}'")
-    
+        raise ValueError(
+            f"Must be an integer optionally followed by 'k' or 'm' (e.g., '4000k', '5M'). Passed: '{value}'")
+
     # 2. Extract unit suffix and numeric value
     match = re.search(r"([kKmM])$", clean_str)
     unit = match.group(1).lower() if match else None
     numeric_val = int(re.sub(r"[kKmM]$", "", clean_str))
-    
+
     # 3. Unit Normalization
     normalized_kbps = numeric_val * 1000 if unit == "m" else numeric_val
 
     # 4. Safe Engineering Boundary Checks
     if is_video:
         if not (200 <= normalized_kbps <= 50000):
-            raise ValueError(f"Video bitrate {normalized_kbps}k is out of safe bounds (200k - 50000k).")
+            raise ValueError(
+                f"Video bitrate {normalized_kbps}k is out of safe bounds (200k - 50000k).")
     else:
         if not (64 <= normalized_kbps <= 512):
-            raise ValueError(f"Audio bitrate {normalized_kbps}k is out of safe bounds (64k - 512k).")
+            raise ValueError(
+                f"Audio bitrate {normalized_kbps}k is out of safe bounds (64k - 512k).")
 
     return f"{normalized_kbps}k"
 
@@ -89,17 +93,6 @@ class VideoQualityBase(SQLModel):
     image_bit_rate: str
     audio_bit_rate: str
 
-
-class VideoQuality(VideoQualityBase, table=True):
-    id: int | None = Field(default=None, primary_key=True)
-    media_profile_id: int = Field(foreign_key="mediaprofile.id")
-
-    media_profile: "MediaProfile" = Relationship(
-        back_populates="video_qualities")
-
-    created_at: datetime = Field(default_factory=datetime.now)
-    updated_at: datetime = Field(default_factory=datetime.now)
-
     @field_validator("image_bit_rate")
     @classmethod
     def check_video_bitrate(cls, v: str) -> str:
@@ -111,6 +104,17 @@ class VideoQuality(VideoQualityBase, table=True):
     @classmethod
     def check_audio_bitrate(cls, v: str) -> str:
         return validate_and_convert_bitrate(v, is_video=False)
+
+
+class VideoQuality(VideoQualityBase, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    media_profile_id: int = Field(foreign_key="mediaprofile.id")
+
+    media_profile: "MediaProfile" = Relationship(
+        back_populates="video_qualities")
+
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
 
 
 class VideoQualityCreate(VideoQualityBase):

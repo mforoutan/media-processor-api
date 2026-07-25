@@ -1,4 +1,4 @@
-from typing import Sequence
+from typing import Optional, Sequence
 from sqlmodel import Session, select
 
 from models import MediaProfile, VideoQuality, VideoQualityCreate, VideoQualityUpdate, MediaProfileOrientation, get_video_quality_dimensions
@@ -13,9 +13,13 @@ def _get_media_profile_orientation(media_profile_id: int, session: Session) -> M
     return MediaProfileOrientation.landscape
 
 
-def get_all_video_qualities(session: Session) -> Sequence[VideoQuality]:
-    video_qualities = session.exec(select(VideoQuality)).all()
-    return video_qualities
+def get_all_video_qualities(session: Session, media_profile_id: int | None = None) -> Sequence[VideoQuality]:
+    video_qualities = select(VideoQuality)
+    if media_profile_id:
+        video_qualities = video_qualities.where(
+            VideoQuality.media_profile_id == media_profile_id)
+    result = session.exec(video_qualities).all()
+    return result
 
 
 def get_video_quality_by_id(id: int, session: Session) -> VideoQuality | None:

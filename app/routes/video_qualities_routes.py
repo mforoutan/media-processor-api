@@ -5,16 +5,14 @@ from core.database import SessionDep
 from services.video_quality_service import *
 
 
-
 router = APIRouter(prefix="/video-qualities")
 
 
 @router.get("/", response_model=Sequence[VideoQuality])
-def get_video_qualities_route(session: SessionDep, limit: int = 10, offset: int = 0) -> Sequence[VideoQuality]:
-    video_qualities = get_all_video_qualities(session)
+def get_video_qualities_route(session: SessionDep, media_profile_id: int | None = None, limit: int = 10, offset: int = 0) -> Sequence[VideoQuality]:
+    video_qualities = get_all_video_qualities(session, media_profile_id)
 
     return video_qualities[offset:offset + limit]
-
 
 
 @router.get("/{video_quality_id}", response_model=VideoQuality)
@@ -37,7 +35,8 @@ def create_video_quality_route(video_quality: VideoQualityCreate, session: Sessi
 
 @router.put("/{video_quality_id}", response_model=VideoQuality)
 def update_video_quality_route(video_quality_id: int, video_quality: VideoQualityUpdate, session: SessionDep) -> VideoQuality | HTTPException:
-    updated_video_quality = update_video_quality(video_quality_id, video_quality, session)
+    updated_video_quality = update_video_quality(
+        video_quality_id, video_quality, session)
 
     if updated_video_quality:
         return updated_video_quality
@@ -47,7 +46,7 @@ def update_video_quality_route(video_quality_id: int, video_quality: VideoQualit
 
 
 @router.delete("/{video_quality_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_video_quality_route(video_quality_id: int, session: SessionDep) -> None :
+def delete_video_quality_route(video_quality_id: int, session: SessionDep) -> None:
     deleted = delete_video_quality(video_quality_id, session)
 
     if deleted:
