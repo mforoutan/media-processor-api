@@ -1,13 +1,15 @@
+from typing import Sequence
 import uuid
-from datetime import datetime
-
 from sqlmodel import Session, select
 
-from .ffmpeg import process_video
-from .file_handler import save_file_to_bucket
 
 from models.job import Job, JobCreate, JobUpdate
 
+
+def get_all_jobs(session: Session) -> Sequence[Job]:
+    jobs = session.exec(select(Job)).all()
+
+    return jobs
 
 
 def get_job_by_id(job_id: str, session: Session) -> Job | None:
