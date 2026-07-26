@@ -30,6 +30,7 @@ class Job(JobBase, table=True):
 
 
 class JobCreate(JobBase):
+    job_id: uuid.UUID = Field(unique=True)
     error: Optional[str] = None
 
     created_at: datetime = Field(default_factory=datetime.now)

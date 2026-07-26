@@ -28,6 +28,7 @@ async def upload_file(media_profile_id: int, file: UploadFile, session: SessionD
 
         create_job(
             JobCreate(
+                job_id=job_id,
                 filename=filename,
                 original_filename=str(file.filename),
                 size=file.size or 0
