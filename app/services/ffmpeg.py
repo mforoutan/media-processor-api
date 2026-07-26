@@ -28,15 +28,41 @@ def _has_audio_stream(input_path: str) -> bool:
         return False
 
 
-def _get_video_quality(input_path: str):
+def _get_video_quality(input_path: str) -> dict[str, str] | None:
     """Determines the video quality"""
     try:
         result = subprocess.run(
             ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                "stream=codec_name,profile,width,height,bit_rate", "-of", "default=noprint_wrappers=1", input_path]
+                "stream=codec_name,profile,width,height,bit_rate", "-of", "default=noprint_wrappers=1", input_path],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
         )
+        data: dict[str, str] = {}
+        for line in result.stdout.splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                data[k.strip()] = v.strip()
+
+        if "width" not in data or "height" not in data:
+            return None
+
+        return data
+
     except Exception as e:
         logger.warning(f"Could not determine the video quality: {e}")
+        return None
+
+
+def _filter_qualities_by_source(qualities: list[dict], source_w: int, source_h: int) -> list[dict]:
+    allowed = []
+    for q in qualities:
+        target_w, target_h = map(int, q['scale_res'].split(":"))
+        if target_w <= source_w and target_h <= source_h:
+            allowed.append(q)
+
+    return allowed
 
 
 def _format_cover_timestamp(seconds: int) -> str:
@@ -69,7 +95,6 @@ def process_video(
             }
         )
 
-
     with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(obj_name)[1] or ".mp4") as tmp:
         shutil.copyfileobj(vid, tmp)
         input_path = tmp.name
@@ -77,6 +102,14 @@ def process_video(
     out_dir = tempfile.mkdtemp()
     base_name = os.path.splitext(os.path.basename(obj_name))[0]
     has_audio = _has_audio_stream(input_path)
+
+    source_data = _get_video_quality(input_path)
+
+    if not source_data:
+        raise ValueError("Failed to fetch the quality from video")
+
+    qualities = _filter_qualities_by_source(qualities, source_w=int(
+        source_data["width"]), source_h=int(source_data["height"]))
 
     try:
         for quality in qualities:
@@ -98,17 +131,20 @@ def process_video(
             # 2. Strict Keyframe Alignment (Crucial for unified fMP4/DASH chunks)
             # Assuming 30fps base. For 4-second fragments, GOP (-g) must match: fps * duration
             cmd_video.extend([
-            "-keyint_min", "120",
-            "-g", "120",
-            "-sc_threshold", "0"  # Handy: Forces uniform chunks, prevents scene-cut keyframes
+                "-keyint_min", "120",
+                "-g", "120",
+                "-sc_threshold", "0"  # Handy: Forces uniform chunks, prevents scene-cut keyframes
             ])
 
             # 3. Codecs & Bitrates
             cmd_video.extend([
                 "-c:v", "libx264",
                 "-b:v", quality['image_bit_rate'],
-                "-maxrate", quality['image_bit_rate'],       # Handy: Caps spike bitrates to match target
-                "-bufsize", str(int(quality['image_bit_rate'].replace('k', '')) * 2) + 'k' # Handy: VBV buffer control
+                # Handy: Caps spike bitrates to match target
+                "-maxrate", quality['image_bit_rate'],
+                # Handy: VBV buffer control
+                "-bufsize", str(
+                    int(quality['image_bit_rate'].replace('k', '')) * 2) + 'k'
             ])
 
             # 4. Audio Stream Handling
@@ -131,7 +167,8 @@ def process_video(
                 "-init_seg_name", "init-$RepresentationID$.mp4",
                 "-media_seg_name", "chunk-$RepresentationID$-$Number%05d$.m4s",
                 "-hls_playlist", "1",               # Triggers the parallel HLS engine
-                "-hls_playlist_type", "vod",        # Kept from your list: Sets HLS playlist type to VOD
+                # Kept from your list: Sets HLS playlist type to VOD
+                "-hls_playlist_type", "vod",
                 "-hls_master_name", "master.m3u8",  # Kept from your list: Name of the HLS index
                 "manifest.mpd"                      # Final output file target
             ])
@@ -160,14 +197,16 @@ def process_video(
 
         cmd_cover = [
             "ffmpeg", "-y",
-            "-ss", _format_cover_timestamp(media_profile.cover_from_video), # media_profile.cover_from_video -> will return an int representing second
+            # media_profile.cover_from_video -> will return an int representing second
+            "-ss", _format_cover_timestamp(media_profile.cover_from_video),
             "-i", input_path,               # Input video
             "-frames:v", "1",               # Extract exactly one video frame
-            "-q:v", "2",                    # High-quality scale factor (1-31, lower is better quality)
-            "-vf", f"scale={qualities[0]['scale_res']}",  # Optional: Scale image to match video dimensions
+            # High-quality scale factor (1-31, lower is better quality)
+            "-q:v", "2",
+            # Optional: Scale image to match video dimensions
+            "-vf", f"scale={qualities[0]['scale_res']}",
             "cover.jpg"                     # Saved file path target
         ]
-
 
         outputs = []
         for fn in os.listdir(out_dir):
