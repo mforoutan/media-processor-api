@@ -1,3 +1,4 @@
+from typing import Optional
 import uuid
 from fastapi import APIRouter, UploadFile, status
 from fastapi.responses import JSONResponse
@@ -13,14 +14,17 @@ router = APIRouter(prefix="/upload")
 
 
 @router.post("/upload-file")
-async def upload_file(file: UploadFile, session: SessionDep):
+async def upload_file(media_profile_id: int, file: UploadFile, session: SessionDep, filename: Optional[str] = None):
     content_type = str(file.content_type)
     try:
         if not content_type.startswith("video"):
             raise Exception
 
+        file_extention = str(file.filename).split('.')[-1]
+
         job_id = uuid.uuid4()
-        filename = f"{job_id}.{str(file.filename).split('.')[-1]}"
+        filename = f"{filename}.{file_extention}" if filename else \
+            f"{job_id}.{file_extention}"
 
         create_job(
             JobCreate(
@@ -37,7 +41,7 @@ async def upload_file(file: UploadFile, session: SessionDep):
         await save_file_to_bucket(bucket_name=tmp_bucket, filename=filename, file=file)
 
         process_job.delay(job_id=str(job_id), filename=filename, src_bucket_name=tmp_bucket,
-                          dest_bucket_name=processed_bucket)
+                          dest_bucket_name=processed_bucket, media_profile_id=media_profile_id)
 
         content = {
             "detail": "Job created!",
