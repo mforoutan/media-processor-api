@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     MINIO_ROOT_PASSWORD: str = config("MINIO_ROOT_PASSWORD")
     MINIO_HOST: str = config("MINIO_HOST")
     MINIO_PORT: int = config("MINIO_PORT", cast=int)
+    
+    S3_ENDPOINT_URL:str =config("S3_ENDPOINT_URL")
+    S3_ACCESS_KEY: str = config("S3_ACCESS_KEY")
+    S3_SECRET_KEY: str = config("S3_SECRET_KEY")
 
     POSTGRES_DB: str = config("POSTGRES_DB")
     POSTGRES_USER: str = config("POSTGRES_USER")
