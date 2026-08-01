@@ -1,14 +1,31 @@
 import os
 import subprocess
 import logging
-import shutil
 import tempfile
 
+from core.config import settings
+from models.job import Job
 from models.media_profile import MediaProfile
-from services.file_handler import get_file_from_bucket, save_file_to_bucket_with_path
+from services.storage_service import get_file_from_bucket, save_file_to_bucket_with_path
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("ffmpeg.service")
+
+
+def _has_subtitle(input_path: str) -> bool:
+    """Check if input file has a subtitle stream."""
+    try:
+        result = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "s:0", "-show_entries",
+             "stream=codec_type", "-of", "default=noprint_wrappers=1:nokey=1:noescaping=1",
+             input_path],
+            capture_output=True,
+            text=True,
+            timeout=10
+        )
+        return result.returncode == 0 and "subtitle" in result.stdout
+    except Exception as e:
+        logger.warning(f"Could not detect subtitle stream: {e}")
+        return False
 
 
 def _has_audio_stream(input_path: str) -> bool:
@@ -73,14 +90,21 @@ def _format_cover_timestamp(seconds: int) -> str:
 
 
 def process_video(
-    src_bucket_name: str,
-    dest_bucket_name: str,
-    obj_name: str,
+    job: Job,
     media_profile: MediaProfile,
-    subtitle_obj_name: str | None = None,
 ):
-    vid = get_file_from_bucket(bucket_name=src_bucket_name, obj_name=obj_name)
-    if not vid:
+    temporary_bucket = settings.TEMPORARY_BUCKET
+    processed_bucket = settings.PROCESSED_BUCKET
+
+    vid_path = get_file_from_bucket(
+        bucket=temporary_bucket, local_destination_path=tempfile.NamedTemporaryFile(
+            delete=False).name, s3_key=job.s3_input_key
+    )
+    if not vid_path:
+        logger.warning(f"Couldn't find the video in s3.", extra={
+                "video_path": vid_path,
+                "job": job.model_dump(),
+        })
         raise Exception
 
     qualities = []
@@ -95,15 +119,11 @@ def process_video(
             }
         )
 
-    with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(obj_name)[1] or ".mp4") as tmp:
-        shutil.copyfileobj(vid, tmp)
-        input_path = tmp.name
-
     out_dir = tempfile.mkdtemp()
-    base_name = os.path.splitext(os.path.basename(obj_name))[0]
-    has_audio = _has_audio_stream(input_path)
+    base_name = os.path.splitext(os.path.basename(job.filename))[0]
+    has_audio = _has_audio_stream(vid_path)
 
-    source_data = _get_video_quality(input_path)
+    source_data = _get_video_quality(vid_path)
 
     if not source_data:
         raise ValueError("Failed to fetch the quality from video")
@@ -118,7 +138,7 @@ def process_video(
             # Base initialization with input file
             cmd_video = [
                 "ffmpeg",
-                "-i", input_path,
+                "-i", vid_path,
                 "-y"
             ]
 
@@ -175,31 +195,34 @@ def process_video(
 
             subprocess.run(cmd_video, check=True, cwd=out_dir)
 
-        if subtitle_obj_name:
-            subtitle_file = get_file_from_bucket(
-                bucket_name=src_bucket_name, obj_name=subtitle_obj_name)
-            if subtitle_file:
-                with tempfile.NamedTemporaryFile(delete=False, suffix=".srt") as srt_tmp:
-                    shutil.copyfileobj(subtitle_file, srt_tmp)
-                    subtitle_input_path = srt_tmp.name
+        # SUBTITLES
+        if _has_subtitle(vid_path):
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".srt") as srt_tmp:
+                subtitle_input_path = srt_tmp.name
+                subprocess.run(
+                    ["ffmpeg", "-i", vid_path, "-map",
+                        "0:s:0", subtitle_input_path],
+                    check=True
+                )
 
-                subtitle_dir = os.path.join(out_dir, "subtitles")
-                os.makedirs(subtitle_dir, exist_ok=True)
+            subtitle_dir = os.path.join(out_dir, "sub")
+            os.makedirs(subtitle_dir, exist_ok=True)
 
-                cmd_subtitles = [
-                    "ffmpeg",
-                    "-f", "srt",
-                    "-i", subtitle_input_path,
-                    "-c:s", "webvtt",
-                    os.path.join(subtitle_dir, "subtitles.vtt"),
-                ]
-                subprocess.run(cmd_subtitles, check=True)
+            cmd_subtitles = [
+                "ffmpeg",
+                "-f", "srt",
+                "-i", subtitle_input_path,
+                "-c:s", "webvtt",
+                os.path.join(subtitle_dir, "subtitles.vtt"),
+            ]
+            subprocess.run(cmd_subtitles, check=True, cwd=out_dir)
 
+        # COVER
         cmd_cover = [
             "ffmpeg", "-y",
             # media_profile.cover_from_video -> will return an int representing second
             "-ss", _format_cover_timestamp(media_profile.cover_from_video),
-            "-i", input_path,               # Input video
+            "-i", vid_path,               # Input video
             "-frames:v", "1",               # Extract exactly one video frame
             # High-quality scale factor (1-31, lower is better quality)
             "-q:v", "2",
@@ -207,18 +230,22 @@ def process_video(
             "-vf", f"scale={qualities[0]['scale_res']}",
             "cover.jpg"                     # Saved file path target
         ]
+        subprocess.run(cmd_cover, check=True, cwd=out_dir)
 
         outputs = []
         for fn in os.listdir(out_dir):
             object_name = os.path.join(base_name, fn)
             obj_path = os.path.join(out_dir, fn)
             save_file_to_bucket_with_path(
-                dest_bucket_name, obj_name=object_name, path=obj_path)
+                bucket=processed_bucket,
+                local_file_path=obj_path,
+                destination_path=object_name
+            )
             outputs.append(obj_path)
 
         return outputs
     finally:
         try:
-            os.remove(input_path)
+            os.remove(vid_path)
         except Exception:
             pass
