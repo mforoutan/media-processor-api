@@ -1,4 +1,7 @@
-from .upload import router as upload_router
-from .status import router as status_router
-from .media_profile_routes import router as media_profile_router
-from .video_qualities_routes import router as video_qualities_router
+from fastapi import APIRouter
+
+from routes.v1 import v1_master_router
+
+api_router = APIRouter(prefix="/api")
+
+api_router.include_router(v1_master_router, prefix="/v1", tags=["v1"])

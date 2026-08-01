@@ -4,7 +4,6 @@ from fastapi.concurrency import asynccontextmanager
 
 from core.database import init_db
 from core.logger_config import setup_processor_logging
-
 from routes import api_router
 from models import Job, MediaProfile, VideoQuality
 
