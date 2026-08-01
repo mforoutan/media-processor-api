@@ -1,14 +1,19 @@
 from datetime import datetime
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 from enum import Enum
 import uuid
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field, SQLModel, Relationship
+
+if TYPE_CHECKING:
+    from models.media_profile import MediaProfile
 
 
 class JobStatus(str, Enum):
-    failed = "FAILED"
-    queued = "QUEUED"
-    finished = "FINISHED"
+    PENDING = "pending"          # Upload link generated, file not yet on S3
+    QUEUED = "queued"            # Client confirmed upload, task in Redis queue
+    PROCESSING = "processing"    # Celery worker is running FFmpeg
+    FINISHED = "finished"        # Chunks safely in S3, ready for playback
+    FAILED = "failed"            # Something crashed
 
 
 class JobBase(SQLModel):
@@ -21,17 +26,27 @@ class Job(JobBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
     job_id: uuid.UUID = Field(
         default_factory=uuid.uuid4, unique=True, index=True)
-    status: JobStatus = Field(default=JobStatus.queued, index=True)
+    status: JobStatus = Field(default=JobStatus.QUEUED, index=True)
     error: Optional[str] = None
+
+    media_profile_id: int = Field(foreign_key="mediaprofile.id") 
+    s3_input_key: str = Field(description="S3 storage path for raw upload file")
+    s3_output_prefix: str = Field(description="S3 target directory prefix for processed chunks")
+
 
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
     finished_at: datetime | None = Field(default=None)
 
+    media_profile: "MediaProfile" = Relationship(back_populates="jobs")
 
 class JobCreate(JobBase):
     job_id: uuid.UUID = Field(unique=True)
     error: Optional[str] = None
+
+    media_profile_id: int = Field(foreign_key="mediaprofile.id") 
+    s3_input_key: str = Field(description="S3 storage path for raw upload file")
+    s3_output_prefix: str = Field(description="S3 target directory prefix for processed chunks")
 
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)

@@ -4,8 +4,10 @@ from enum import Enum
 
 from sqlmodel import Field, Relationship, SQLModel
 
+
 if TYPE_CHECKING:
     from models.video_quality import VideoQuality
+    from models.job import Job
 
 
 class MediaProfileOrientation(str, Enum):
@@ -40,6 +42,7 @@ class MediaProfile(MediaProfileBase, table=True):
     video_qualities: list["VideoQuality"] = Relationship(
         back_populates="media_profile"
     )
+    jobs: list["Job"] = Relationship(back_populates="media_profile")
 
     def ordered_video_qualities(self) -> list["VideoQuality"]:
         return sort_video_qualities(list(self.video_qualities), self.orientation)
