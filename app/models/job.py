@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 from enum import Enum
 import uuid
-from sqlmodel import Field, SQLModel, Relationship
+from sqlmodel import Field, SQLModel, Relationship, Enum as SQLModelEnum, Column, Text
 
 if TYPE_CHECKING:
     from models.media_profile import MediaProfile
@@ -26,13 +26,33 @@ class Job(JobBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
     job_id: uuid.UUID = Field(
         default_factory=uuid.uuid4, unique=True, index=True)
-    status: JobStatus = Field(default=JobStatus.QUEUED, index=True)
-    error: Optional[str] = None
+    status: JobStatus = Field(
+        default=JobStatus.PENDING,
+        sa_column=Column(
+            SQLModelEnum(
+                JobStatus,
+                name="jobstatus",
+                values_callable=lambda enum_cls: [
+                    item.value for item in enum_cls],
+            ),
+            nullable=False,
+            index=True,
 
-    media_profile_id: int = Field(foreign_key="mediaprofile.id") 
-    s3_input_key: str = Field(description="S3 storage path for raw upload file")
-    s3_output_prefix: str = Field(description="S3 target directory prefix for processed chunks")
+        ))
+    error: Optional[str] = Field(
+        default=None,
+        sa_column=Column(
+            Text(),
+            name="error",
+            nullable=True,
+        ),
+    )
 
+    media_profile_id: int = Field(foreign_key="mediaprofile.id")
+    s3_input_key: str = Field(
+        description="S3 storage path for raw upload file")
+    s3_output_prefix: str = Field(
+        description="S3 target directory prefix for processed chunks")
 
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
@@ -40,13 +60,16 @@ class Job(JobBase, table=True):
 
     media_profile: "MediaProfile" = Relationship(back_populates="jobs")
 
+
 class JobCreate(JobBase):
     job_id: uuid.UUID = Field(unique=True)
     error: Optional[str] = None
 
-    media_profile_id: int = Field(foreign_key="mediaprofile.id") 
-    s3_input_key: str = Field(description="S3 storage path for raw upload file")
-    s3_output_prefix: str = Field(description="S3 target directory prefix for processed chunks")
+    media_profile_id: int = Field(foreign_key="mediaprofile.id")
+    s3_input_key: str = Field(
+        description="S3 storage path for raw upload file")
+    s3_output_prefix: str = Field(
+        description="S3 target directory prefix for processed chunks")
 
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
