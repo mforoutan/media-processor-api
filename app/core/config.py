@@ -38,6 +38,7 @@ class Settings(BaseSettings):
             path=self.POSTGRES_DB,
         )
 
+    DEFAULT_BUCKET: str = "default"
     TEMPORARY_BUCKET: str = "temporary"
     PROCESSED_BUCKET: str = "processed"
 
