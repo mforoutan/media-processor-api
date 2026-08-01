@@ -1,14 +1,12 @@
 import logging
-from fastapi import FastAPI, status
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
 from fastapi.concurrency import asynccontextmanager
 
 from core.database import init_db
-from routes import upload_router, status_router, media_profile_router, video_qualities_router
-from models import Job, MediaProfile, VideoQuality
+from core.logger_config import setup_processor_logging
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+from routes import api_router
+from models import Job, MediaProfile, VideoQuality
 
 
 @asynccontextmanager
@@ -17,7 +15,19 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(
+    lifespan=lifespan,
+    title="Media Processor API",
+    version="1.0.0",
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    description="API for processing media files using Celery and FFmpeg."
+)
+
+setup_processor_logging()
+logger = logging.getLogger("api.processor")
+
+app.include_router(api_router)
 
 
 @app.get("/")
@@ -25,12 +35,12 @@ async def root():
     return {"detail": "Hello World"}
 
 
-@app.get("/health")
+@app.get(
+    "/health",
+    tags=["System Infrastructure", "Health Check"],
+    summary="Health Check Endpoint",
+    description="Returns the health status of the API."
+)
 async def healthcheck():
-    return JSONResponse(content={"detail": "we good baby!"}, status_code=status.HTTP_200_OK)
-
-
-app.include_router(upload_router)
-app.include_router(status_router)
-app.include_router(media_profile_router)
-app.include_router(video_qualities_router)
+    logger.info("Health check endpoint called")
+    return {"status": "healthy", "service": "media-processor"}
