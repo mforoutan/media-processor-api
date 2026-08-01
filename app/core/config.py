@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     MINIO_PORT: int = config("MINIO_PORT", cast=int)
     
     S3_ENDPOINT_URL:str =config("S3_ENDPOINT_URL")
+    S3_PUBLIC_ENDPOINT_URL: str = config("S3_PUBLIC_ENDPOINT_URL")
     S3_ACCESS_KEY: str = config("S3_ACCESS_KEY")
     S3_SECRET_KEY: str = config("S3_SECRET_KEY")
 

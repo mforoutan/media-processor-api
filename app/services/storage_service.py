@@ -4,12 +4,22 @@ import logging
 from typing import Optional
 from core.config import settings
 
-from core.s3 import s3_client
+from core.s3 import s3_client, s3_public_client
 
 DEFAULT_BUCKET = settings.DEFAULT_BUCKET
 
 
 logger = logging.getLogger("service.storage")
+
+
+def create_bucket(bucket_name: str) -> None:
+    """Creates a new S3 bucket."""
+    try:
+        s3_client.create_bucket(Bucket=bucket_name)
+        logger.info(f"Bucket '{bucket_name}' created successfully.")
+    except ClientError as e:
+        logger.error(f"Failed to create bucket '{bucket_name}': {e}")
+        pass
 
 
 def save_file_to_bucket(local_file_path: str, destination_filename: str, bucket: Optional[str] = None) -> str:
@@ -88,7 +98,7 @@ def generate_presigned_upload_url(s3_key: str, expiration: int = 3600, bucket: O
     """Generates a presigned URL for uploading a file to S3."""
     target_bucket = bucket or DEFAULT_BUCKET
     try:
-        response = s3_client.generate_presigned_url(
+        response = s3_public_client.generate_presigned_url(
             'put_object',
             Params={'Bucket': target_bucket, 'Key': s3_key},
             ExpiresIn=expiration
