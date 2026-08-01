@@ -6,7 +6,7 @@ import tempfile
 from core.config import settings
 from models.job import Job
 from models.media_profile import MediaProfile
-from services.storage_service import get_file_from_bucket, save_file_to_bucket_with_path
+from services.storage_service import create_bucket, get_file_from_bucket, save_file_to_bucket_with_path
 
 logger = logging.getLogger("ffmpeg.service")
 
@@ -95,6 +95,7 @@ def process_video(
 ):
     temporary_bucket = settings.TEMPORARY_BUCKET
     processed_bucket = settings.PROCESSED_BUCKET
+    create_bucket(processed_bucket)
 
     vid_path = get_file_from_bucket(
         bucket=temporary_bucket, local_destination_path=tempfile.NamedTemporaryFile(
@@ -120,7 +121,6 @@ def process_video(
         )
 
     out_dir = tempfile.mkdtemp()
-    base_name = os.path.splitext(os.path.basename(job.filename))[0]
     has_audio = _has_audio_stream(vid_path)
 
     source_data = _get_video_quality(vid_path)
@@ -232,9 +232,11 @@ def process_video(
         ]
         subprocess.run(cmd_cover, check=True, cwd=out_dir)
 
+        final_s3_output_path = job.s3_output_prefix
+        
         outputs = []
         for fn in os.listdir(out_dir):
-            object_name = os.path.join(base_name, fn)
+            object_name = os.path.join(final_s3_output_path, fn)
             obj_path = os.path.join(out_dir, fn)
             save_file_to_bucket_with_path(
                 bucket=processed_bucket,
@@ -243,6 +245,14 @@ def process_video(
             )
             outputs.append(obj_path)
 
+        # Save the original video
+        file_extention = os.path.splitext(os.path.basename(job.filename))[-1]
+        save_file_to_bucket_with_path(
+            bucket=processed_bucket,
+            local_file_path=vid_path,
+            destination_path=f"{final_s3_output_path}original_{job.job_id}{file_extention}"
+        )
+        
         return outputs
     finally:
         try:
