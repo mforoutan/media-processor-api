@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 from enum import Enum
 import uuid
+from pydantic import field_validator
 from sqlmodel import Field, SQLModel, Relationship, Enum as SQLModelEnum, Column, Text
 
 if TYPE_CHECKING:
@@ -64,6 +65,7 @@ class Job(JobBase, table=True):
 class JobCreate(JobBase):
     job_id: uuid.UUID = Field(unique=True)
     error: Optional[str] = None
+    content_type: str
 
     media_profile_id: int = Field(foreign_key="mediaprofile.id")
     s3_input_key: str = Field(
@@ -74,6 +76,11 @@ class JobCreate(JobBase):
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
 
+    @field_validator("content_type")
+    def validate_content_type(cls, v):
+        if not v.startswith("video/"):
+            raise ValueError("Content type must be a video MIME type")
+        return v
 
 class JobUpdate(SQLModel):
     status: JobStatus

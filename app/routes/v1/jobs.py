@@ -40,7 +40,9 @@ def create_processing_job(payload: JobCreate, session: SessionDep):
 
                 s3_input_key=s3_key,
                 s3_output_prefix=f"{payload.job_id}/",
-                media_profile_id=payload.media_profile_id
+                media_profile_id=payload.media_profile_id,
+
+                content_type=payload.content_type, # not actually used in the DB, but we want to validate it here before we let the job proceed
             ),
             session=session
         )
