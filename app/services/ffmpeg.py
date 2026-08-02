@@ -252,10 +252,16 @@ def process_video(
             local_file_path=vid_path,
             destination_path=f"{final_s3_output_path}original_{job.job_id}{file_extention}"
         )
-        
+
+        logger.info(f"Video processing completed successfully.", extra={})
         return outputs
+    except Exception as e:
+        logger.warning(f"Failed to process video: {e}", extra={})
+        raise e
     finally:
         try:
             os.remove(vid_path)
-        except Exception:
+            os.remove(out_dir)
+        except Exception as e:
+            logger.warning(f"Failed to clean up temporary files: {e}")
             pass
