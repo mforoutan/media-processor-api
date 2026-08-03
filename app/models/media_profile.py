@@ -5,8 +5,9 @@ from enum import Enum
 from sqlmodel import Field, Relationship, SQLModel
 
 
+
 if TYPE_CHECKING:
-    from models.video_quality import VideoQuality
+    from models.video_quality import VideoQuality,VideoQualityRead
     from models.job import Job
 
 
@@ -21,6 +22,7 @@ def sort_video_qualities(
 ) -> list["VideoQuality"]:
     sort_attr = "height" if orientation == MediaProfileOrientation.landscape else "width"
     return sorted(video_qualities, key=lambda video_quality: getattr(video_quality, sort_attr) or 0)
+
 
 class MediaProfileBase(SQLModel):
     name: str = Field(index=True)
@@ -55,3 +57,16 @@ class MediaProfileCreate(MediaProfileBase):
 
 class MediaProfileUpdate(MediaProfileCreate):
     pass
+
+
+class MediaProfileRead(MediaProfileBase):
+    id: int | None
+    created_at: datetime
+    updated_at: datetime
+    video_qualities: list["VideoQualityRead"]
+
+
+from models.video_quality import VideoQualityRead
+
+
+MediaProfileRead.model_rebuild(_types_namespace=globals())

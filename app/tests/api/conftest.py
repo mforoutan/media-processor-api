@@ -5,7 +5,7 @@ from unittest.mock import patch, MagicMock
 @pytest.fixture(autouse=True)
 def mock_celery_delay():
     """Automatically intercepts and mocks all Celery task calls (.delay())."""
-    with patch("routes.v1.jobs.process_video_task.delay") as mock_delay:
+    with patch("routes.v1.jobs.process_job.delay") as mock_delay:
         yield mock_delay
 
 

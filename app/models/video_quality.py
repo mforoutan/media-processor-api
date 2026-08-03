@@ -126,3 +126,11 @@ class VideoQualityCreate(VideoQualityBase):
 
 class VideoQualityUpdate(VideoQualityCreate):
     pass
+
+
+class VideoQualityRead(VideoQualityBase):
+    id: int | None
+    media_profile_id: int
+
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
