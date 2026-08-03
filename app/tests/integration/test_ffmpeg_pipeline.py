@@ -107,8 +107,8 @@ def test_ffmpeg_single_pass_pipeline_generates_valid_dual_hls_dash_fmp4_packages
 
     # 2. Stage our sample file inside the mock temporary directory array manually
     job_uuid = uuid.UUID(int=1)  # Fixed deterministic UUID for isolation
-    job_scratch_root = f"/tmp/{job_uuid}"
-    os.makedirs(job_scratch_root, exist_ok=True)
+    job_scratch_root = integration_scratchpad["scratch_dir"]
+    output_dir = integration_scratchpad["processed_dir"]
 
     local_staged_input = f"{job_scratch_root}/sample.mp4"
     shutil.copy(sample_video_path, local_staged_input)
@@ -126,15 +126,17 @@ def test_ffmpeg_single_pass_pipeline_generates_valid_dual_hls_dash_fmp4_packages
     db_session.add(job_record)
     db_session.commit()
 
-    # 3. Patch out ONLY the S3 cloud upload/download steps, allowing local FFmpeg to run naturally
-    with patch("core.services.ffmpeg_service.get_file_from_bucket") as mock_dl, \
-            patch("core.services.ffmpeg_service.save_file_to_bucket_with_path") as mock_ul:
+    # 3. Patch out only the cloud boundary and local output directory selection.
+    with patch("services.ffmpeg_service.create_bucket"), \
+            patch("services.ffmpeg_service.get_file_from_bucket", return_value=local_staged_input), \
+            patch("services.ffmpeg_service.save_file_to_bucket_with_path") as mock_ul, \
+            patch("services.ffmpeg_service.validate_uploaded_video_file", return_value=True), \
+            patch("services.ffmpeg_service.tempfile.mkdtemp", return_value=output_dir):
 
         # Execute the real media compilation logic
         process_video(job=job_record, media_profile=test_profile)
 
     # 4. STRUCTURAL VERIFICATIONS: Inspect physical directory output artifacts
-    output_dir = f"{job_scratch_root}/processed"
     assert os.path.exists(
         output_dir), "The processor failed to create the target output folder footprint."
 
