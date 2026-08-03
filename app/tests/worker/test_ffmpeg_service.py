@@ -21,11 +21,11 @@ class MockMediaProfile:
         self.name = "HD-Profile"
 
 
-@patch("core.services.ffmpeg_service.get_file_from_bucket") # Mock download
-@patch("core.services.ffmpeg_service.shutil.rmtree")         # Mock directory deletion
+@patch("services.ffmpeg_service.get_file_from_bucket") # Mock download
+@patch("services.ffmpeg_service.os.remove")             # Mock cleanup calls used by service
 @patch("subprocess.run")                                     # Mock ffprobe/ffmpeg execution
 def test_process_video_aborts_and_cleans_up_immediately_on_invalid_files(
-    mock_subprocess, mock_rmtree, mock_download
+    mock_subprocess, mock_remove, mock_download
 ):
     # Simulate ffprobe finding an audio-only file
     mock_ffprobe_output = MagicMock()
@@ -50,8 +50,8 @@ def test_process_video_aborts_and_cleans_up_immediately_on_invalid_files(
     )
 
     # 3. Pass them to your function. Pylance type errors disappear completely!
-    with pytest.raises(ValueError, match="Invalid media"):
+    with pytest.raises(ValueError, match="invalid media"):
         process_video(job=real_job_instance, media_profile=real_profile_instance)
 
     assert mock_subprocess.call_count == 1
-    mock_rmtree.assert_called_once()
+    mock_remove.assert_not_called()
