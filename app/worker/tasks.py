@@ -1,8 +1,6 @@
 from datetime import datetime
 from sqlmodel import Session
 
-from app.worker.validators import validate_uploaded_video_file
-
 from .celery_app import celery_app, logger
 from services.ffmpeg_service import process_video
 from services.job_service import update_job, get_job_by_id
