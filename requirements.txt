@@ -3,6 +3,7 @@ alembic>=1.18, <1.19
 boto3>=1.43, <1.44
 celery>=5.6, <5.7
 fastapi[standard]>=0.139, < 0.140
+httpx2>=2.9, <3.0
 psycopg[binary]>=2.9.7
 pytest>=9.1, <9.2
 python-decouple >=3.8, <3.9
