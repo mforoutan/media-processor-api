@@ -7,11 +7,6 @@ import redis
 
 class Settings(BaseSettings):
     LOG_LEVEL: str = config("LOG_LEVEL")
-
-    MINIO_ROOT_USER: str = config("MINIO_ROOT_USER")
-    MINIO_ROOT_PASSWORD: str = config("MINIO_ROOT_PASSWORD")
-    MINIO_HOST: str = config("MINIO_HOST")
-    MINIO_PORT: int = config("MINIO_PORT", cast=int)
     
     S3_ENDPOINT_URL:str =config("S3_ENDPOINT_URL")
     S3_PUBLIC_ENDPOINT_URL: str = config("S3_PUBLIC_ENDPOINT_URL")
