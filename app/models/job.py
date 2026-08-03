@@ -61,11 +61,22 @@ class Job(JobBase, table=True):
 
     media_profile: "MediaProfile" = Relationship(back_populates="jobs")
 
+class JobCreateRequest(JobBase):
+    job_id: uuid.UUID = Field(unique=True)
+    content_type: str
 
-class JobCreate(JobBase):
+    media_profile_id: int = Field(foreign_key="mediaprofile.id")
+
+    @field_validator("content_type")
+    def validate_content_type(cls, v):
+        if not v.startswith("video/"):
+            raise ValueError("Content type must be a video MIME type")
+        return v
+
+
+class JobCreateDB(JobBase):
     job_id: uuid.UUID = Field(unique=True)
     error: Optional[str] = None
-    content_type: str
 
     media_profile_id: int = Field(foreign_key="mediaprofile.id")
     s3_input_key: str = Field(
@@ -76,11 +87,6 @@ class JobCreate(JobBase):
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
 
-    @field_validator("content_type")
-    def validate_content_type(cls, v):
-        if not v.startswith("video/"):
-            raise ValueError("Content type must be a video MIME type")
-        return v
 
 class JobUpdate(SQLModel):
     status: JobStatus

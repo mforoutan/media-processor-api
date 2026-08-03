@@ -3,7 +3,7 @@ import uuid
 from sqlmodel import Session, select
 
 
-from models.job import Job, JobCreate, JobUpdate
+from models.job import Job, JobCreateDB, JobUpdate
 
 
 def get_all_jobs(session: Session) -> Sequence[Job]:
@@ -22,7 +22,7 @@ def get_job_by_id(job_id: str, session: Session) -> Job | None:
     return None
 
 
-def create_job(job_create: JobCreate, session: Session) -> Job:
+def create_job(job_create: JobCreateDB, session: Session) -> Job:
     job = Job(
         **job_create.model_dump()
     )

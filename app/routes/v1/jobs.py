@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, status
 from worker.tasks import process_job
 from core.database import SessionDep
 from core.config import settings
-from models.job import JobCreate, JobUpdate, JobStatus
+from models.job import JobCreateDB, JobCreateRequest, JobUpdate, JobStatus
 from services.job_service import create_job, get_job_by_id, update_job
 from services.storage_service import generate_presigned_upload_url, get_file_from_bucket,create_bucket
 
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/jobs")
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_processing_job(payload: JobCreate, session: SessionDep):
+def create_processing_job(payload: JobCreateRequest, session: SessionDep):
     """
     Step 1 in the video lifecycle. Generates a unique Job UUID, calculates the private S3 paths,
     saves the initial 'PENDING' status to Postgres, and returns a direct-to-S3 presigned upload URL.
@@ -32,7 +32,7 @@ def create_processing_job(payload: JobCreate, session: SessionDep):
         )
 
         create_job(
-            JobCreate(
+            JobCreateDB(
                 job_id=payload.job_id,
                 filename=payload.filename,
                 original_filename=str(payload.original_filename),
@@ -42,8 +42,7 @@ def create_processing_job(payload: JobCreate, session: SessionDep):
                 s3_output_prefix=f"{payload.job_id}/",
                 media_profile_id=payload.media_profile_id,
 
-                content_type=payload.content_type, # not actually used in the DB, but we want to validate it here before we let the job proceed
-            ),
+                ),
             session=session
         )
 
@@ -100,7 +99,7 @@ def get_job_status(job_id: str, session: SessionDep):
 
     return {
         "job_id": job.job_id,
-        "status": str(job.status),
+        "status": str(job.status.value),
         "s3_input_key": job.s3_input_key,
         "s3_output_prefix": job.s3_output_prefix,
         "media_profile_id": job.media_profile_id
