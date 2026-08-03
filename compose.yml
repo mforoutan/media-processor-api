@@ -95,6 +95,17 @@ services:
     ports:
       - 8080:8080
 
+  test-runner:
+      build:
+        context: .
+        dockerfile: dockerfiles/Dockerfile
+      volumes:
+        - ./app:/app
+      env_file:
+        - .env.test
+      # Overrides default uvicorn cmd to run pytest with terminal coloring enabled
+      command: pytest -v --color=yes
+
 volumes:
   redis_data:
   db_data:
