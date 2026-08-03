@@ -1,8 +1,10 @@
 from datetime import datetime
 from sqlmodel import Session
 
+from app.worker.validators import validate_uploaded_video_file
+
 from .celery_app import celery_app, logger
-from services.ffmpeg import process_video
+from services.ffmpeg_service import process_video
 from services.job_service import update_job, get_job_by_id
 from services.media_profile_service import get_media_profile_by_id
 from models.job import JobStatus, JobUpdate
@@ -34,6 +36,7 @@ def process_job(job_id: str, media_profile_id: int):
                 ),
                 session
             )
+
 
             # Main Operation
             process_video(job=job, media_profile=media_profile)

@@ -1,7 +1,8 @@
 import os
-import subprocess
+import json
 import logging
 import tempfile
+import subprocess
 
 from core.config import settings
 from models.job import Job
@@ -9,6 +10,25 @@ from models.media_profile import MediaProfile
 from services.storage_service import create_bucket, get_file_from_bucket, save_file_to_bucket_with_path
 
 logger = logging.getLogger("ffmpeg.service")
+
+
+def validate_uploaded_video_file(local_file_path: str) -> bool:
+    """Uses ffprobe to deeply inspect the file structure and verify a valid video stream exists."""
+    ffprobe_cmd = [
+        "ffprobe", "-v", "error",
+        "-show_entries", "stream=codec_type",
+        "-of", "json",
+        local_file_path
+    ]
+    try:
+        result = subprocess.run(ffprobe_cmd, capture_output=True, text=True, check=True)
+        metadata = json.loads(result.stdout)
+        
+        streams = metadata.get("streams", [])
+        return any(stream.get("codec_type") == "video" for stream in streams)
+    except (subprocess.CalledProcessError, json.JSONDecodeError, KeyError):
+        return False
+
 
 
 def _has_subtitle(input_path: str) -> bool:
@@ -107,6 +127,15 @@ def process_video(
                 "job": job.model_dump(),
         })
         raise Exception
+
+    logger.info("Executing video integrity validation check.")
+    if not validate_uploaded_video_file(vid_path):
+        raise ValueError("Security violation or invalid media: Uploaded file contains no valid video stream.")
+        
+    # --- Proceed to heavy FFmpeg rendering rules after passing validation ---
+    logger.info("Validation passed. Initializing single-pass fMP4 rendering engine.")
+    
+
 
     qualities = []
 
