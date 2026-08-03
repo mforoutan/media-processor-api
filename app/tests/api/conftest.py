@@ -22,3 +22,10 @@ def mock_boto3_head_object():
     """Provides a manual toggle hook to mock verifying file existence in S3 buckets."""
     with patch("core.s3.s3_client.head_object") as mock_head:
         yield mock_head
+
+
+@pytest.fixture(autouse=True)
+def mock_boto3_download_file():
+    """Prevents API tests from reaching a real S3 download when a job is started."""
+    with patch("core.s3.s3_client.download_file") as mock_download:
+        yield mock_download

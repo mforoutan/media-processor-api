@@ -1,20 +1,22 @@
+import logging
 import uuid
 import pytest
 from sqlmodel import Session, select
+from models import MediaProfile
 from models.job import Job, JobStatus
+
+
+logger = logging.getLogger("tests.test_jobs")
 
 
 @pytest.fixture(autouse=True)
 def setup_dummy_media_profile(db_session: Session):
     """Injects a base media profile into the fake memory DB to prevent FK violations."""
-    from sqlmodel import SQLModel, Field
-
-    # Minimal schema representation of your profile table for relation mapping
-    class MediaProfile(SQLModel, table=True):
-        id: int = Field(default=None, primary_key=True)
-        name: str
-
-    profile = MediaProfile(id=1, name="Default Test Profile")
+    profile = MediaProfile(
+        id=1,
+        name="Default Test Profile",
+        description="Seed profile for job tests",
+    )
     db_session.add(profile)
     db_session.commit()
 
@@ -24,26 +26,30 @@ def setup_dummy_media_profile(db_session: Session):
 
 def test_create_job_endpoint_returns_presigned_url_and_persists_pending_state(client, db_session: Session):
     """Verifies the API accurately writes initial states down to our fake SQLite storage layer."""
+    job_uuid = str(uuid.uuid4())
+
     payload = {
+        "job_id": job_uuid,
         "filename": "physics_lecture_4k.mp4",
+        "original_filename": "physics_lecture_4k.mp4",
         "media_profile_id": 1,
-        "content_type": "video/mp4"
+        "content_type": "video/mp4",
+        "size": 2310
     }
 
     # 1. Execute request through the FastAPI test client
     response = client.post("/api/v1/jobs", json=payload)
 
     # 2. Check the HTTP layer response structure
-    assert response.status == 201
+    assert response.status_code == 201
     data = response.json()
     assert "job_id" in data
     assert "s3_key" in data
     assert data["upload_url"] == "https://mock-minio-storage:9000/raw-videos/presigned-mock-token"
 
     # Verify accurate record capture in SQLite
-    job_uuid = data["job_id"]
     db_record = db_session.exec(
-        select(Job).filter(Job.job_id == job_uuid)).first()
+        select(Job).where(Job.job_id == uuid.UUID(job_uuid))).first()
     assert db_record is not None
     assert db_record.status == JobStatus.PENDING
     assert db_record.s3_input_key == data["s3_key"]
@@ -52,20 +58,26 @@ def test_create_job_endpoint_returns_presigned_url_and_persists_pending_state(cl
 
 def test_create_job_rejects_malicious_or_unsupported_mime_types(client, db_session: Session):
     """Ensures Pydantic validators block non-video payload variants at the application border."""
+    job_uuid = str(uuid.uuid4())
+
     bad_payload = {
+        "job_id": job_uuid,
         "filename": "malicious_script.exe",
+        "original_filename": "malicious_script.exe",
+        "size": 2310,
         "media_profile_id": 1,
         "content_type": "application/x-msdownload"  # Violated mime requirement
     }
 
     response = client.post("/api/v1/jobs", json=bad_payload)
 
-    assert response.status == 422
-    # Confirm validation message checks for video prefix
-    assert "video/" in response.text
+    assert response.status_code == 422
+    detail = response.json()["detail"][0]
+    assert detail["loc"] == ["body", "content_type"]
+    assert detail["msg"] == "Value error, Content type must be a video MIME type"
 
 
-def test_start_job_successfully_dispatches_task_to_celery_queue(client, db_session: Session):
+def test_start_job_successfully_dispatches_task_to_celery_queue(client, db_session: Session, mock_boto3_head_object, mock_celery_delay):
     """Verifies that client callback transitions state to QUEUED and hands task processing to Celery."""
     # Seed an active PENDING job record into our test memory tier
     test_uuid = uuid.uuid4()
@@ -88,12 +100,12 @@ def test_start_job_successfully_dispatches_task_to_celery_queue(client, db_sessi
     # Execute the client callback action route
     response = client.post(f"/api/v1/jobs/{test_uuid}/start")
 
-    assert response.status == 200
+    assert response.status_code == 200
     assert response.json()["status"] == "queued"
 
     # Assert Celery execution hook fired cleanly
     mock_celery_delay.assert_called_once_with(
-        job_id=str(test_uuid), media_profile=1)
+        job_id=str(test_uuid), media_profile_id=1)
 
     # Refresh memory cursor to trace state modification
     db_session.refresh(job)
